@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>CreatorHub Marketplace</title>
+
+<style>
+
+*{
+box-sizing:border-box;
+margin:0;
+padding:0;
+font-family:system-ui,-apple-system,Segoe UI,Roboto;
+}
+
+body{
+background:#0b1120;
+color:#e5e7eb;
+}
+
+/* HERO */
+
+.hero{
+padding:60px 20px;
+text-align:center;
+background:linear-gradient(135deg,#0b1120,#111827);
+border-bottom:1px solid #1f2937;
+}
+
+.hero h1{
+font-size:38px;
+color:#22c55e;
+margin-bottom:10px;
+}
+
+.hero p{
+opacity:.8;
+font-size:18px;
+}
+
+/* SECTION TITLE */
+
+.section-title{
+font-size:22px;
+padding:30px 20px 10px;
+font-weight:600;
+}
+
+/* PRODUCTS GRID */
+
+.products{
+padding:20px;
+display:grid;
+grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
+gap:20px;
+}
+
+/* CARD */
+
+.card{
+background:#111827;
+border:1px solid #1f2937;
+border-radius:14px;
+overflow:hidden;
+transition:.25s;
+cursor:pointer;
+display:flex;
+flex-direction:column;
+}
+
+.card:hover{
+transform:translateY(-6px);
+box-shadow:0 15px 30px rgba(0,0,0,.4);
+}
+
+.card img{
+width:100%;
+height:260px;
+object-fit:cover;
+}
+
+.bookInfo{
+padding:15px;
+flex:1;
+display:flex;
+flex-direction:column;
+}
+
+.bookTitle{
+font-size:16px;
+font-weight:600;
+margin-bottom:6px;
+min-height:40px;
+}
+
+.author{
+font-size:13px;
+opacity:.7;
+}
+
+.sales{
+font-size:12px;
+opacity:.6;
+margin-top:4px;
+}
+
+.price{
+margin-top:10px;
+font-size:18px;
+color:#22c55e;
+font-weight:bold;
+}
+
+.buttons{
+margin-top:auto;
+display:flex;
+gap:8px;
+}
+
+.buy,.cart{
+flex:1;
+padding:10px;
+border:none;
+border-radius:8px;
+color:white;
+font-weight:600;
+cursor:pointer;
+transition:.2s;
+}
+
+.buy{ background:#22c55e; }
+.cart{ background:#2563eb; }
+
+.buy:hover{ opacity:.9; }
+.cart:hover{ opacity:.9; }
+
+</style>
+</head>
+
+<body>
+
+<div id="menuLoad"></div>
+<div id="headerLoad"></div>
+
+<div class="hero">
+<h1>Learn Anything with Premium eBooks</h1>
+<p>Buy • Download • Start Learning Instantly</p>
+</div>
+
+<div class="section-title">Popular eBooks</div>
+
+<div id="products" class="products">Loading...</div>
+
+<div id="footer"></div>
+
+<script>
+
+/* API */
+const PRODUCT_API="https://script.google.com/macros/s/AKfycbzJOpw4PxupFHBXq4UfQq3m16CLV5SJE5o1m07_vuo8S56UYNFx1_rzqTcpFvqgAReZ/exec"
+
+/* LOAD HEADER */
+fetch("header.html")
+.then(res=>res.text())
+.then(data=>{
+document.getElementById("headerLoad").innerHTML=data
+loadProfile()
+})
+
+/* LOAD MENU */
+fetch("menu.html")
+.then(res=>res.text())
+.then(data=>{
+document.getElementById("menuLoad").innerHTML=data
+})
+
+/* LOAD FOOTER */
+fetch("footer.html")
+.then(res=>res.text())
+.then(data=>{
+document.getElementById("footer").innerHTML=data
+})
+
+/* PROFILE IMAGE */
+function loadProfile(){
+let user=JSON.parse(localStorage.getItem("user")||"{}")
+let profileImg=localStorage.getItem("profile_"+(user.email||"guest"))
+let profile=document.getElementById("profile")
+if(profile){
+profile.src=
+profileImg||
+"https://cdn-icons-png.flaticon.com/512/149/149071.png"
+}
+}
+
+/* DRIVE IMAGE FIX */
+function driveImage(link){
+if(!link) return "https://picsum.photos/400"
+try{
+let id=""
+if(link.includes("id=")){
+id=link.split("id=")[1].split("&")[0]
+}
+if(link.includes("/file/d/")){
+id=link.split("/file/d/")[1].split("/")[0]
+}
+if(id){
+return "https://drive.google.com/thumbnail?id="+id+"&sz=w500"
+}
+}catch{}
+return link
+}
+
+/* LOAD PRODUCTS */
+async function loadProducts(){
+try{
+let res=await fetch(PRODUCT_API+"?db=products&t="+Date.now())
+let products=await res.json()
+if(!Array.isArray(products)){ products=[] }
+let approved=products.filter(p=>p.status==="approved")
+approved.reverse()
+render(approved)
+}catch(e){
+document.getElementById("products").innerHTML="Failed to load products"
+}
+}
+
+/* RENDER PRODUCTS */
+function render(list){
+let box=document.getElementById("products")
+if(!list.length){
+box.innerHTML="No Books Available"
+return
+}
+let html=""
+list.forEach(p=>{
+let author=p.author || p.owner || "Unknown"
+let sales=Number(p.sales || 0)
+html+=`
+<div class="card" onclick="openDetails('${p.id}')">
+<img src="${driveImage(p.image)}">
+<div class="bookInfo">
+<div class="bookTitle">${escapeHTML(p.title||"Untitled")}</div>
+<div class="author">👤 ${escapeHTML(author)}</div>
+<div class="sales">📈 ${sales}+ sales</div>
+<div class="price">₹ ${p.price||0}</div>
+<div class="buttons">
+<button class="buy" onclick="buyNow(event,'${p.id}')">Buy</button>
+<button class="cart" onclick="addCart(event,'${p.id}')">Cart</button>
+</div>
+</div>
+</div>`
+})
+box.innerHTML=html
+}
+
+/* DETAILS PAGE */
+function openDetails(id){
+location.href="ebook.html?id="+id
+}
+
+/* BUY */
+function buyNow(e,id){
+e.stopPropagation()
+localStorage.setItem("buyProduct",id)
+location.href="payment.html"
+}
+
+/* CART */
+function addCart(e,id){
+e.stopPropagation()
+let cart=JSON.parse(localStorage.getItem("cart")||"[]")
+if(cart.includes(id)){
+alert("Already added to cart")
+return
+}
+cart.push(id)
+localStorage.setItem("cart",JSON.stringify(cart))
+alert("Added to Cart")
+}
+
+/* SECURITY */
+function escapeHTML(str){
+return String(str).replace(/[&<>"']/g,function(m){
+return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'})[m]
+})
+}
+
+loadProducts()
+setInterval(loadProducts,20000)
+
+</script>
+</body>
+</html>
